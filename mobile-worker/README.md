@@ -2,7 +2,7 @@
 
 GitHub App 登入的手機／電腦發文後台，部署在 Cloudflare Workers。公開網站仍在 GitHub Pages。
 
-- 後台：<https://corner-publish-studio.irene-qh-yan.workers.dev/>
+- 後台：使用私人書籤開啟實際 Studio 網址（不公開於 repository）。
 - 公開網站：<https://typeconflict.github.io/>
 - Repo：`TypeConflict/typeconflict.github.io`，內容寫入 `main`
 - GitHub App：`blog-mobile-studio`
@@ -68,10 +68,10 @@ npx wrangler@4.167.0 deploy --config wrangler.local.toml --keep-vars
 
 這些 Secret 不應放在 repo、聊天、截圖或瀏覽器儲存。加密金鑰可在本機以 `openssl rand -base64 32` 產生，輸出只填入 Cloudflare Secret 與密碼管理器。更換會使現有 session 無法解密；目前沒有自動金鑰輪替流程。
 
-GitHub App 只安裝於這個 repo，Repository permissions 為 Contents Read and write（及預設 Metadata 讀取）。啟用會過期的 user authorization tokens。Webhook 不啟用。實際登入回呼為：
+GitHub App 只安裝於這個 repo，Repository permissions 為 Contents Read and write（及預設 Metadata 讀取）。啟用會過期的 user authorization tokens。Webhook 不啟用。登入回呼必須使用實際 Studio 網址加上 `/auth/callback`。以下僅為範例，請在 GitHub App 設定中使用實際網址：
 
 ```text
-https://corner-publish-studio.irene-qh-yan.workers.dev/auth/callback
+https://studio.example.com/auth/callback
 ```
 
 GitHub 若要求建立私鑰才能安裝，可依其提示建立並私人保存 `.pem`；這份程式使用使用者 OAuth 流程，不需把私鑰上傳 Worker。
