@@ -19,17 +19,5 @@
       ]
     }
   ],
-  "projects": [
-    {
-      "id": "element-lab",
-      "title": "Element Lab",
-      "summary": "A playful semantic combination experiment with language models.",
-      "tags": [
-        "Language",
-        "Game Dev"
-      ],
-      "body": "A place to document prototypes, what worked, and future experiments.",
-      "demo": true
-    }
-  ]
+  "projects": []
 }
