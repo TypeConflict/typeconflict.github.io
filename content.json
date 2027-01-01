@@ -38,19 +38,6 @@
   ],
   "photos": [
     {
-      "id": "sample-photo",
-      "date": "2026-11-22T12:00:00",
-      "caption": "A quiet moment at the wetlands. (Sample illustration — replace with your own photograph.)",
-      "images": [
-        "assets/demo-bird.svg"
-      ],
-      "tags": [
-        "Birds",
-        "Nature"
-      ],
-      "demo": true
-    },
-    {
       "id": "mwtkpm0m-eaatp",
       "date": "2026-11-23T18:02:31.222Z",
       "tags": [],
