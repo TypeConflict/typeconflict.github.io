@@ -27,16 +27,6 @@
   ],
   "notes": [
     {
-      "id": "sample-note-1",
-      "date": "2026-11-23T08:00:00",
-      "text": "Sometimes the hardest part of an experiment is deciding what “success” should mean.",
-      "tags": [
-        "AI",
-        "Thoughts"
-      ],
-      "demo": true
-    },
-    {
       "id": "sample-note-2",
       "date": "2026-11-21T15:00:00",
       "text": "A little reminder to document small bugs as soon as I solve them.",
