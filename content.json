@@ -1,18 +1,6 @@
 {
   "blog": [
     {
-      "id": "designing-conversational-simulations",
-      "title": "Designing conversational simulations with language models",
-      "date": "2026-11-20T10:00:00",
-      "tags": [
-        "AI",
-        "Research"
-      ],
-      "summary": "A place to think about interaction design, agent behaviors, and what a successful dialogue really means.",
-      "body": "## A work in progress\n\nThis is **sample content** for the blog layout. Replace it with your own research and writing.\n\nThe interesting questions are often not only *whether* an agent completes a task, but *how* the interaction unfolds.\n\n## Notes for future writing\n\n- The environment and the agent\n- What counts as a successful exchange\n- What qualitative analysis adds",
-      "demo": true
-    },
-    {
       "id": "godot-python-notes",
       "title": "Things I learned connecting Godot and Python",
       "date": "2026-11-10T11:00:00",
