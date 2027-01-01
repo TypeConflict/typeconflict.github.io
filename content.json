@@ -25,17 +25,7 @@
       "demo": true
     }
   ],
-  "notes": [
-    {
-      "id": "sample-note-2",
-      "date": "2026-11-21T15:00:00",
-      "text": "A little reminder to document small bugs as soon as I solve them.",
-      "tags": [
-        "Development"
-      ],
-      "demo": true
-    }
-  ],
+  "notes": [],
   "photos": [
     {
       "id": "mwtkpm0m-eaatp",
