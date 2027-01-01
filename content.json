@@ -1,18 +1,5 @@
 {
-  "blog": [
-    {
-      "id": "godot-python-notes",
-      "title": "Things I learned connecting Godot and Python",
-      "date": "2026-11-10T11:00:00",
-      "tags": [
-        "Godot",
-        "Development"
-      ],
-      "summary": "Small implementation details worth remembering when two systems talk to each other.",
-      "body": "## The idea\n\nA placeholder article about sending messages between a Godot client and a Python process.\n\n## Lessons\n\nKeep a clear message format, document your ports, and log the messages on both sides.",
-      "demo": true
-    }
-  ],
+  "blog": [],
   "notes": [],
   "photos": [
     {
