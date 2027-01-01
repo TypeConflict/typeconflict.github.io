@@ -1,0 +1,48 @@
+name: Deploy Corner Studio
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile-worker/**'
+      - '.github/workflows/deploy-studio.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: corner-studio-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: mobile-worker
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Run Studio tests
+        run: node --test
+      - name: Prepare deployment config
+        env:
+          D1_DATABASE_ID: ${{ vars.CLOUDFLARE_D1_ID }}
+        run: |
+          set -euo pipefail
+          [[ "$D1_DATABASE_ID" =~ ^[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}$ ]]
+          sed "s/REPLACE_WITH_YOUR_D1_DATABASE_ID/$D1_DATABASE_ID/" wrangler.toml > wrangler.deploy.toml
+      - name: Install pinned Wrangler
+        run: npx --yes wrangler@4.167.0 --version
+      - name: Deploy existing Corner Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.167.0 deploy --config wrangler.deploy.toml --keep-vars
