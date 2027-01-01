@@ -1,3 +1,4 @@
+import {handleDrafts} from './drafts.js';
 // Corner Mobile Studio · Cloudflare Worker
 // Authenticated GitHub App user token; encrypted in D1; no credentials in browser storage.
 const GH = 'https://api.github.com';
@@ -106,6 +107,7 @@ export default {
      const s=await session(req,env);
      if(!s)return json({error:'Sign in with GitHub first'},401);
      if(path==='/api/me'&&req.method==='GET')return json({login:s.user,repo:REPO});
+     if(path==='/api/drafts')return await handleDrafts(req,env.DB,s.user,json);
      if(path==='/api/content'&&req.method==='GET'){
        const f=await github(s.token,'/repos/'+REPO+'/contents/content.json?ref=main');
        const content=JSON.parse(decoder.decode(decode(f.content.replace(/\s/g,''))));
@@ -125,22 +127,27 @@ export default {
      if(path==='/api/publish'){
        const input=await req.json();
        if(JSON.stringify(input).length>250000)return json({error:'Content too large'},413);
-       if(!['blog','notes','photos'].includes(input.type)||!input.entry||typeof input.entry.id!=='string')return json({error:'Invalid content'},400);
+       if(!['blog','notes','photos','projects'].includes(input.type)||!input.entry||typeof input.entry.id!=='string')return json({error:'Invalid content'},400);
        const f=await github(s.token,'/repos/'+REPO+'/contents/content.json?ref=main');
        if(typeof input.sha!=='string'||input.sha!==f.sha)return json({error:'內容已在其他裝置更新，請重新整理後再編輯。'},409);
        const data=JSON.parse(decoder.decode(decode(f.content.replace(/\s/g,''))));
        const list=data[input.type];
        if(!Array.isArray(list))return json({error:'Invalid content.json'},500);
        const entry=input.entry,id=entry.id;
-       if(!/^[a-zA-Z0-9_-]{1,100}$/.test(id)||!Array.isArray(entry.tags)||entry.tags.length>15||entry.tags.some(t=>typeof t!=='string'||t.length>100)||typeof entry.date!=='string'||!Number.isFinite(Date.parse(entry.date)))return json({error:'Invalid entry fields'},400);
+       if(!/^[a-zA-Z0-9_-]{1,100}$/.test(id))return json({error:'Invalid entry ID'},400);
+       const position=list.findIndex(x=>x.id===id);
        if(!['delete','upsert'].includes(input.action))return json({error:'Unknown action'},400);
        if(input.action==='upsert'){
-       if(input.type==='notes'&&typeof entry.text!=='string')return json({error:'Missing note'},400);
-       if(input.type==='blog'&&(typeof entry.title!=='string'||typeof entry.body!=='string'||typeof entry.summary!=='string'))return json({error:'Missing blog fields'},400);
-       if(input.type==='photos'&&(typeof entry.caption!=='string'||!Array.isArray(entry.images)||entry.images.length!==1||typeof entry.images[0]!=='string'||!/^assets\/photos\/[a-zA-Z0-9_-]+\.webp$/.test(entry.images[0])))return json({error:'One uploaded photo is required'},400);
-
+        if(!Array.isArray(entry.tags)||entry.tags.length>15||entry.tags.some(t=>typeof t!=='string'||t.length>100)||typeof entry.date!=='string'||!Number.isFinite(Date.parse(entry.date)))return json({error:'Invalid entry fields'},400);
+        if(input.type==='notes'&&(typeof entry.text!=='string'||!entry.text.trim()))return json({error:'Missing note'},400);
+        if(['blog','projects'].includes(input.type)&&(typeof entry.title!=='string'||!entry.title.trim()||entry.title.length>180||typeof entry.body!=='string'||!entry.body.trim()||typeof entry.summary!=='string'||entry.summary.length>500))return json({error:'Missing article fields'},400);
+        if(input.type==='photos'){
+         const old=list[position];
+         const unchanged=old&&Array.isArray(old.images)&&old.images.length>0&&JSON.stringify(old.images)===JSON.stringify(entry.images);
+         const single=Array.isArray(entry.images)&&entry.images.length===1&&typeof entry.images[0]==='string'&&/^assets\/photos\/[a-zA-Z0-9_-]+\.webp$/.test(entry.images[0]);
+         if(typeof entry.caption!=='string'||!entry.caption.trim()||(!unchanged&&!single))return json({error:'One uploaded photo is required'},400);
+        }
        }
-       const position=list.findIndex(x=>x.id===id);
        if(input.action==='delete'){
          if(position<0)return json({error:'Entry no longer exists'},404);
          list.splice(position,1);

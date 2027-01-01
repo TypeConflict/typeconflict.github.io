@@ -16,10 +16,11 @@
 | Note | 短筆記 | 文字、Tags |
 | Blog | 長文章 | 標題、摘要、簡易 Markdown、Tags |
 | Photo | 照片記錄 | 每篇一張照片、說明、Tags |
+| Project | 研究與作品 | 標題、摘要、Markdown、Tags |
 
 發布後，後台會直接提交 `main` 上的 `content.json`；照片另存於 `assets/photos/`。GitHub Pages 完成部署後，讀者才會看到更新。首頁 Latest snapshot 會選日期最新的照片貼文，使用其第一張圖片。歷史多張照片貼文仍會在 Photos 顯示所有圖片。
 
-**已發布內容跨裝置共用；手機後台的未發布草稿不會自動儲存或同步。** 發布與讀取內容需要網路。Projects 目前須直接修改 `content.json`，尚未提供專用後台表單。
+**Studio 2.0 提供私人文字草稿自動儲存及 D1 跨裝置同步**（須確認已同步）。發布需要網路；未發布的原始照片不跨裝置同步。後台可管理 Projects、搜尋內容、預覽 Markdown 和查看已引用的媒體。GitHub 合併不等於 Cloudflare Worker 已重新部署。
 
 完整操作與替代編輯入口見 [發布指南](docs/publishing.md)。
 
@@ -28,7 +29,7 @@
 ```text
 .
 ├── index.html             公開網站骨架與導覽
-├── app.js                 頁面、內容渲染、簡易 Markdown、舊本機編輯器
+├── app.js                 頁面、內容渲染、Markdown、舊本機編輯器
 ├── styles.css             公開網站外觀與響應式排版
 ├── content.json           Blog / Notes / Photos / Projects 的發布資料
 ├── assets/                公開圖示、示意圖與照片
