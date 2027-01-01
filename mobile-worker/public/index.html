@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f4ef"><meta name="robots" content="noindex,nofollow"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=4"><title>Corner · Studio</title></head>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f4ef"><meta name="robots" content="noindex,nofollow"><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css?v=5"><title>Corner · Studio</title></head>
 <body>
 <section id="login" class="login">
  <div class="wordmark">Corner<span>.</span> <small>Studio</small></div>
@@ -36,9 +36,10 @@
     <div id="photoExtra" hidden><label for="photo">照片（新貼文一張）</label><input type="file" id="photo" accept="image/*"><div id="photoPreview" class="photo-preview"></div><p class="hint">照片壓縮為 WebP。未發布的新照片不會上傳；重新開啟草稿時可能需要重新選取。</p></div>
     <label id="bodyLabel" for="body">內文</label>
     <div id="toolbar" class="editor-toolbar" hidden aria-label="Markdown 工具列">
-      <button type="button" data-format="heading" title="標題">H2</button><button type="button" data-format="bold" title="粗體"><b>B</b></button><button type="button" data-format="italic" title="斜體"><i>I</i></button><button type="button" data-format="list">清單</button><button type="button" data-format="quote">引用</button><button type="button" data-format="code">程式碼</button><button type="button" data-format="table">表格</button><button type="button" data-format="link">連結</button><button type="button" data-format="image">圖片</button>
+      <button type="button" data-format="heading" title="標題">H2</button><button type="button" data-format="bold" title="粗體"><b>B</b></button><button type="button" data-format="italic" title="斜體"><i>I</i></button><button type="button" data-format="list">清單</button><button type="button" data-format="quote">引用</button><button type="button" data-format="code">程式碼</button><button type="button" data-format="table">表格</button><button type="button" data-format="link">連結</button><button type="button" id="insertImage" class="insert-image" title="從裝置選取圖片">＋ 插入圖片</button><button type="button" data-format="imageLink" title="插入外部圖片網址">圖片網址</button><input id="inlineImages" type="file" accept="image/*" multiple hidden>
       <button type="button" id="togglePreview" class="preview-toggle">預覽</button>
     </div>
+    <p id="inlineImageHint" class="hint" hidden>選取、貼上或拖放圖片到內文中；圖片會隨草稿私下儲存，發布文章時才公開。</p>
     <div id="writing" class="writing"><textarea id="body" rows="13" placeholder="在這裡記錄你的想法……"></textarea><article id="preview" class="preview" hidden aria-label="文章預覽"></article></div>
     <label for="tags">標籤</label><input id="tags" placeholder="Linguistics, Research, Birds">
     <div class="actions"><button type="submit" id="publish" class="primary">發布</button><button type="button" id="saveDraft" class="secondary">儲存草稿</button><button type="button" id="discard" class="quiet danger">刪除草稿</button></div>
@@ -47,5 +48,5 @@
   </section>
  </main>
 </div>
-<script type="module" src="/client.js?v=4"></script>
+<script type="module" src="/client.js?v=5"></script>
 </body></html>

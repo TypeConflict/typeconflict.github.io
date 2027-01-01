@@ -3,6 +3,7 @@ export const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g,c=>({'
 function safeUrl(value,image,base){
  const s=String(value).trim();
  if(/[\u0000-\u0020\u007f\\]/.test(s))return null;
+ if(image&&/^draft-image:[a-f0-9-]{36}$/i.test(s))return '/api/draft-images/'+s.slice(12);
  if(/^https?:\/\//i.test(s)) { try { return new URL(s).href } catch { return null } }
  if(image && /^assets\/(?:photos\/)?[A-Za-z0-9_-]+\.(?:webp|jpg|jpeg|png|gif|svg)$/i.test(s))return base+s;
  return null;

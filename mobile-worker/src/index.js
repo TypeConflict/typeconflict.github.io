@@ -57,6 +57,61 @@ async function session(req,env){
  }
  return {id,user:row.login,token:access};
 }
+const DRAFT_IMAGE_TABLE="CREATE TABLE IF NOT EXISTS draft_images (owner TEXT NOT NULL, id TEXT NOT NULL, bytes BLOB NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY(owner,id))";
+const DRAFT_IMAGE_LIMIT=1500000;
+const draftImageId=id=>/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id);
+const draftImageRefs=body=>[...new Set([...body.matchAll(/\]\(draft-image:([a-f0-9-]{36})\)/gi)].map(m=>m[1]))];
+const isWebP=bytes=>bytes.length>=12&&decoder.decode(bytes.slice(0,4))==='RIFF'&&decoder.decode(bytes.slice(8,12))==='WEBP';
+async function getDraftImage(db,owner,id){
+ await db.prepare(DRAFT_IMAGE_TABLE).run();
+ const row=await db.prepare('SELECT bytes FROM draft_images WHERE owner=? AND id=?').bind(owner,id).first();
+ return row?new Uint8Array(row.bytes):null;
+}
+async function handleDraftImage(req,db,owner,path){
+ if(req.method==='POST'&&path==='/api/draft-images'){
+  if(req.headers.get('content-type')!=='image/webp')return json({error:'WebP required'},415);
+  if(Number(req.headers.get('content-length')||0)>DRAFT_IMAGE_LIMIT)return json({error:'圖片超過 1.5MB'},413);
+  const bytes=await req.arrayBuffer();
+  if(bytes.byteLength>DRAFT_IMAGE_LIMIT)return json({error:'圖片超過 1.5MB'},413);
+  if(!isWebP(new Uint8Array(bytes)))return json({error:'Invalid WebP'},400);
+  const id=crypto.randomUUID();
+  await db.prepare(DRAFT_IMAGE_TABLE).run();
+  await db.prepare('INSERT INTO draft_images (owner,id,bytes,created_at) VALUES (?,?,?,?)').bind(owner,id,bytes,Date.now()).run();
+  return json({id});
+ }
+ const id=path.slice('/api/draft-images/'.length);
+ if(req.method!=='GET'||!draftImageId(id))return json({error:'Not found'},404);
+ const bytes=await getDraftImage(db,owner,id);
+ if(!bytes)return json({error:'Image not found'},404);
+ return new Response(bytes,{headers:{'content-type':'image/webp','cache-control':'private, no-store','x-content-type-options':'nosniff'}});
+}
+async function publishDraftImages(body,env,session){
+ const ids=draftImageRefs(body);
+ if(ids.length>20||ids.some(id=>!draftImageId(id)))throw Object.assign(Error('待發布圖片格式有誤或超過 20 張'),{status:400});
+ const resolved=body.replace(/\]\(draft-image:([a-f0-9-]{36})\)/gi,(_,id)=>'](assets/photos/'+id+'.webp)');
+ if(/draft-image:/i.test(resolved))throw Object.assign(Error('待發布圖片格式有誤，請重新插入'),{status:400});
+ const staged=[];
+ for(const id of ids){
+  const bytes=await getDraftImage(env.DB,session.user,id);
+  if(!bytes||!isWebP(bytes))throw Object.assign(Error('找不到草稿圖片，請重新插入圖片後發布'),{status:400});
+  staged.push({id,bytes});
+ }
+ for(const {id,bytes} of staged){
+  const path='/repos/'+REPO+'/contents/assets/photos/'+id+'.webp';
+  const payload={message:'Publish inline article image',branch:'main',content:encode(bytes)};
+  try{await github(session.token,path,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})}
+  catch(e){
+   if(e.status!==422)throw e;
+   // A prior publish may have uploaded the file but failed before writing content.json.
+   const existing=await github(session.token,path+'?ref=main');
+   const prefix=encoder.encode('blob '+bytes.length+'\0'),gitBlob=new Uint8Array(prefix.length+bytes.length);
+   gitBlob.set(prefix);gitBlob.set(bytes,prefix.length);
+   const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1',gitBlob))).map(x=>x.toString(16).padStart(2,'0')).join('');
+   if(existing.sha!==sha)throw e;
+  }
+ }
+ return resolved;
+}
 export default {
  async fetch(req,env){
   const u=new URL(req.url),path=u.pathname;
@@ -108,6 +163,7 @@ export default {
      if(!s)return json({error:'Sign in with GitHub first'},401);
      if(path==='/api/me'&&req.method==='GET')return json({login:s.user,repo:REPO});
      if(path==='/api/drafts')return await handleDrafts(req,env.DB,s.user,json);
+     if(path==='/api/draft-images'||path.startsWith('/api/draft-images/'))return await handleDraftImage(req,env.DB,s.user,path);
      if(path==='/api/content'&&req.method==='GET'){
        const f=await github(s.token,'/repos/'+REPO+'/contents/content.json?ref=main');
        const content=JSON.parse(decoder.decode(decode(f.content.replace(/\s/g,''))));
@@ -141,6 +197,8 @@ export default {
         if(!Array.isArray(entry.tags)||entry.tags.length>15||entry.tags.some(t=>typeof t!=='string'||t.length>100)||typeof entry.date!=='string'||!Number.isFinite(Date.parse(entry.date)))return json({error:'Invalid entry fields'},400);
         if(input.type==='notes'&&(typeof entry.text!=='string'||!entry.text.trim()))return json({error:'Missing note'},400);
         if(['blog','projects'].includes(input.type)&&(typeof entry.title!=='string'||!entry.title.trim()||entry.title.length>180||typeof entry.body!=='string'||!entry.body.trim()||typeof entry.summary!=='string'||entry.summary.length>500))return json({error:'Missing article fields'},400);
+        if(input.type==='notes'&&/draft-image:/i.test(entry.text))return json({error:'請移除未發布的文章圖片'},400);
+        if(['blog','projects'].includes(input.type)&&/draft-image:/i.test(entry.body))entry.body=await publishDraftImages(entry.body,env,s);
         if(input.type==='photos'){
          const old=list[position];
          const unchanged=old&&Array.isArray(old.images)&&old.images.length>0&&JSON.stringify(old.images)===JSON.stringify(entry.images);
@@ -160,7 +218,7 @@ export default {
    }
    return env.ASSETS.fetch(req);
   }catch(e){
-   const status=e.status===401?401:e.status===403?403:e.status===409?409:500;
+   const status=[400,401,403,409,413,415].includes(e.status)?e.status:500;
    return json({error:status===500?'Service error. Check Worker logs and configuration.':e.message},status);
   }
  }

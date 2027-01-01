@@ -55,3 +55,35 @@ test('non-JSON GitHub rejection reports status without exposing response body',a
 
 test('existing multi-image photo can retain all image references on edit',async()=>{const entry={id:'old',date:'2026-11-24',tags:[],caption:'Updated',images:content.photos[0].images};assert.equal((await worker.fetch(request('/api/publish',{type:'photos',action:'upsert',entry,sha:'current'}),env)).status,200)});
 test('cross-origin draft write is rejected',async()=>{assert.equal((await worker.fetch(request('/api/drafts',{action:'save'},{origin:'https://evil.example'}),env)).status,403)});
+
+test('inline draft images are private, owner scoped, and become public paths only upon publish',async()=>{
+ const media=new Map(),db={prepare(sql){let args=[];return{bind(...a){args=a;return this},async first(){
+  if(sql.startsWith('SELECT * FROM sessions'))return row;
+  if(sql.startsWith('SELECT bytes FROM draft_images')){const bytes=media.get(args[0]+':'+args[1]);return bytes?{bytes}:null}
+  throw Error('Unexpected SQL '+sql)
+ },async run(){if(sql.startsWith('INSERT INTO draft_images'))media.set(args[0]+':'+args[1],args[2]);return {success:true}}}}};
+ const privateEnv={...env,DB:db};
+ const webp=Buffer.from('RIFFxxxxWEBPtest');
+ const postImage=()=>new Request(base+'/api/draft-images',{method:'POST',headers:{cookie:'corner_session=test-session',origin:base,'x-corner-action':'1','content-type':'image/webp'},body:webp});
+ const before=writes,r=await worker.fetch(postImage(),privateEnv);assert.equal(r.status,200);
+ const {id}=await r.json();assert.match(id,/^[a-f0-9-]{36}$/);assert.equal(writes,before);
+ const path='/api/draft-images/'+id;
+ assert.equal((await worker.fetch(new Request(base+path),privateEnv)).status,401);
+ const retrieved=await worker.fetch(request(path),privateEnv);
+ assert.equal(retrieved.headers.get('cache-control'),'private, no-store');assert.deepEqual(Buffer.from(await retrieved.arrayBuffer()),webp);
+ const original=globalThis.fetch,calls=[];
+ globalThis.fetch=async(url,init={})=>{calls.push({url,init});if(init.method==='PUT')return Response.json({});return Response.json({sha:'current',content:Buffer.from(JSON.stringify(content)).toString('base64')})};
+ try{
+  const entry={id:'blog-test',date:'2026-11-24',tags:[],title:'Hello',summary:'',body:'Photo\n\n![bird](draft-image:'+id+')'};
+  const published=await worker.fetch(request('/api/publish',{type:'blog',action:'upsert',entry,sha:'current'}),privateEnv);
+  assert.equal(published.status,200);
+  assert.ok(calls.some(c=>c.url.endsWith('/assets/photos/'+id+'.webp')&&c.init.method==='PUT'));
+  const write=calls.find(c=>c.url.endsWith('/contents/content.json')&&c.init.method==='PUT');
+  const saved=JSON.parse(Buffer.from(JSON.parse(write.init.body).content,'base64').toString());
+  assert.equal(saved.blog[0].body,'Photo\n\n![bird](assets/photos/'+id+'.webp)');
+  const missing=crypto.randomUUID();calls.length=0;
+  entry.body='![missing](draft-image:'+missing+')';
+  const failed=await worker.fetch(request('/api/publish',{type:'blog',action:'upsert',entry,sha:'current'}),privateEnv);
+  assert.equal(failed.status,400);assert.ok(!calls.some(c=>c.init.method==='PUT'));
+ }finally{globalThis.fetch=original}
+});

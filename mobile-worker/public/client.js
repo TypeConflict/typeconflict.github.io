@@ -4,6 +4,8 @@ const kinds=['blog','notes','photos','projects'], labels={blog:'Blog',notes:'Not
 const titles={overview:'總覽',blog:'Blog',notes:'Notes',photos:'Photos',projects:'Projects',drafts:'草稿',media:'媒體庫'};
 let content={blog:[],notes:[],photos:[],projects:[]},contentSha=null,view='overview',drafts={},active=null,account='',timer,queue=Promise.resolve(),busy=false,previewOn=false,file=null,photoURL=null,storageFailed=false;
 const uuid=()=>crypto.randomUUID();
+const stagedRefs=body=>[...new Set([...String(body).matchAll(/\]\(draft-image:([a-f0-9-]{36})\)/gi)].map(m=>m[1]))];
+const longDraft=()=>active&&['blog','projects'].includes(drafts[active]?.kind);
 const day=d=>{const t=new Date(d||Date.now());return [t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-')};
 const displayDate=d=>d?day(d):'未指定日期';
 const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
@@ -93,7 +95,7 @@ function flushAll(){
 function clearPhoto(){file=null;if(photoURL)URL.revokeObjectURL(photoURL);photoURL=null;$('photo').value=''}
 function renderPhoto(d){$('photoPreview').innerHTML=photoURL?'<img src="'+escapeHTML(photoURL)+'" alt="待發布照片">':d.images.map(p=>imageURL(p)?'<img src="'+escapeHTML(imageURL(p))+'" alt="既有照片">':'').join('')}
 function formatFields(d){
- const long=d.kind==='blog'||d.kind==='projects';$('blogExtra').hidden=!long;$('photoExtra').hidden=d.kind!=='photos';$('toolbar').hidden=!long;$('bodyLabel').textContent=d.kind==='photos'?'照片說明':long?'文章內容（Markdown）':'筆記';
+ const long=d.kind==='blog'||d.kind==='projects';$('blogExtra').hidden=!long;$('photoExtra').hidden=d.kind!=='photos';$('toolbar').hidden=!long;$('inlineImageHint').hidden=!long;$('bodyLabel').textContent=d.kind==='photos'?'照片說明':long?'文章內容（Markdown）':'筆記';
  $('kind').disabled=!!d.entryId||busy;$('title').required=long;$('preview').hidden=!long||!previewOn;$('writing').classList.toggle('split',long&&previewOn);$('togglePreview').classList.toggle('active',previewOn);
  if(long&&previewOn)$('preview').innerHTML=markdown($('body').value,SITE);
  renderPhoto(d);
@@ -121,9 +123,9 @@ async function leave(next){
  lock(true);try{await flushAll()}finally{lock(false)}active=null;clearPhoto();view=next;$('compose').hidden=true;$('dashboard').hidden=false;$('search').value='';render();return true;
 }
 function lock(v){busy=v;document.querySelectorAll('#form input,#form textarea,#form select,#form button,#nav button,#newDraft,#back,#refresh,#logout').forEach(x=>x.disabled=v);if(!v&&active&&drafts[active])$('kind').disabled=!!drafts[active].entryId;}
-async function compress(image){
+async function compress(image,maxBytes=5e6){
  if(image.size>25*1024*1024)throw Error('原始圖片超過 25MB');
- const bmp=await createImageBitmap(image),c=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(bmp.width,bmp.height));c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close();const result=await new Promise(r=>c.toBlob(r,'image/webp',.8));if(!result||result.type!=='image/webp'||result.size>5e6)throw Error('圖片轉檔失敗或超過 5MB');return result;
+ const bmp=await createImageBitmap(image),c=document.createElement('canvas'),scale=Math.min(1,1800/Math.max(bmp.width,bmp.height));c.width=Math.max(1,Math.round(bmp.width*scale));c.height=Math.max(1,Math.round(bmp.height*scale));c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);bmp.close();let result;for(const quality of [.8,.65,.5,.35]){result=await new Promise(r=>c.toBlob(r,'image/webp',quality));if(result?.type==='image/webp'&&result.size<=maxBytes)return result}throw Error('圖片轉檔失敗或圖片太大，請縮小後重試');
 }
 async function dropDraft(id,confirmFirst=true){
  if(confirmFirst&&!confirm('確定刪除這篇未發布草稿？'))return false;
@@ -156,7 +158,7 @@ async function publish(ev){
   if(d.kind==='notes')entry.text=body;
   if(d.kind==='blog'||d.kind==='projects')Object.assign(entry,{title,summary:d.summary.trim(),body});
   if(d.kind==='photos')Object.assign(entry,{caption:body,images});
-  message('status','正在提交公開內容…');
+  message('status',stagedRefs(body).length?'正在發布文章與內文圖片…':'正在提交公開內容…');
   await post('publish',{type:d.kind,action:'upsert',entry,sha:latest.sha});published=true;
   const publishedId=active;
   if(!await dropDraft(publishedId,false))message('globalStatus','文章已發布，但草稿同步刪除失敗；請勿重複發布。',true);
@@ -167,12 +169,54 @@ async function publish(ev){
 }
 function insertMarkdown(action){
  const t=$('body'),start=t.selectionStart,end=t.selectionEnd,selected=t.value.slice(start,end);
- const wraps={heading:'## '+(selected||'標題'),bold:'**'+(selected||'文字')+'**',italic:'*'+(selected||'文字')+'*',list:'- '+(selected||'項目'),quote:'> '+(selected||'引用'),code:'\x60\x60\x60\n'+(selected||'程式碼')+'\n\x60\x60\x60',table:'| 欄位 | 欄位 |\n| --- | --- |\n| 內容 | 內容 |',link:'['+(selected||'連結文字')+'](https://example.com)',image:'!['+(selected||'圖片說明')+'](https://example.com/photo.jpg)'};
+ const wraps={heading:'## '+(selected||'標題'),bold:'**'+(selected||'文字')+'**',italic:'*'+(selected||'文字')+'*',list:'- '+(selected||'項目'),quote:'> '+(selected||'引用'),code:'\x60\x60\x60\n'+(selected||'程式碼')+'\n\x60\x60\x60',table:'| 欄位 | 欄位 |\n| --- | --- |\n| 內容 | 內容 |',link:'['+(selected||'連結文字')+'](https://example.com)',imageLink:'!['+(selected||'圖片說明')+'](https://example.com/photo.jpg)'};
  t.setRangeText(wraps[action],start,end,'select');t.focus();capture();
 }
+async function insertImages(files){
+ if(busy||!longDraft())return;
+ const images=Array.from(files).filter(f=>f.type.startsWith('image/'));
+ if(!images.length)return;
+ const t=$('body'),at=t.selectionEnd,d=drafts[active];
+ if(stagedRefs(d.body).length+images.length>20){message('status','每篇草稿最多插入 20 張待發布圖片。',true);return}
+ const inserted=[],errors=[];
+ lock(true);
+ try{
+  for(let i=0;i<images.length;i++){
+   const image=images[i];
+   message('status','正在儲存圖片 '+(i+1)+' / '+images.length+'…');
+   try{
+    const blob=await compress(image,1500000);
+    const r=await api('draft-images',{method:'POST',headers:{'Content-Type':'image/webp'},body:blob});
+    const alt=(image.name||'圖片').replace(/\.[^.]+$/,'').replace(/[\[\]\r\n]/g,' ').trim()||'圖片';
+    inserted.push('!['+alt+'](draft-image:'+r.id+')');
+   }catch(e){errors.push((image.name||'圖片')+'：'+e.message)}
+  }
+  if(inserted.length){
+   t.setRangeText('\n\n'+inserted.join('\n\n')+'\n\n',at,at,'end');
+   previewOn=true;
+  }
+ }finally{lock(false)}
+ if(inserted.length){capture();formatFields(drafts[active]);t.focus()}
+ message('status',errors.length?('已插入 '+inserted.length+' 張。'+errors.join('；')):('已插入 '+inserted.length+' 張圖片，發布前不會公開。'),!!errors.length);
+}
+$('insertImage').onclick=()=>{if(!busy&&longDraft())$('inlineImages').click()};
+$('inlineImages').onchange=()=>{const files=Array.from($('inlineImages').files||[]);$('inlineImages').value='';return insertImages(files)};
+$('body').addEventListener('paste',e=>{
+ const files=Array.from(e.clipboardData?.files||[]).filter(f=>f.type.startsWith('image/'));
+ if(files.length&&longDraft()){e.preventDefault();insertImages(files)}
+});
+$('body').addEventListener('dragover',e=>{
+ if(longDraft()&&Array.from(e.dataTransfer?.types||[]).includes('Files')){e.preventDefault();$('body').classList.add('drag-target')}
+});
+$('body').addEventListener('dragleave',()=>$('body').classList.remove('drag-target'));
+$('body').addEventListener('drop',e=>{
+ $('body').classList.remove('drag-target');
+ const files=Array.from(e.dataTransfer?.files||[]).filter(f=>f.type.startsWith('image/'));
+ if(files.length&&longDraft()){e.preventDefault();insertImages(files)}
+});
 $('form').onsubmit=publish;
 for(const id of ['title','summary','body','tags','date'])$(id).addEventListener('input',capture);
-$('kind').onchange=()=>{if(!active||busy)return;if(file&&!confirm('切換類型將取消待上傳照片。繼續？')){$('kind').value=drafts[active].kind;return}clearPhoto();drafts[active].needsPhoto=false;capture();formatFields(drafts[active]);mark(drafts[active])};
+$('kind').onchange=()=>{if(!active||busy)return;if(stagedRefs($('body').value).length&&!['blog','projects'].includes($('kind').value)){$('kind').value=drafts[active].kind;message('status','請先移除內文中的待發布圖片再切換類型。',true);return}if(file&&!confirm('切換類型將取消待上傳照片。繼續？')){$('kind').value=drafts[active].kind;return}clearPhoto();drafts[active].needsPhoto=false;capture();formatFields(drafts[active]);mark(drafts[active])};
 $('photo').onchange=()=>{if(photoURL)URL.revokeObjectURL(photoURL);file=$('photo').files[0]||null;photoURL=file?URL.createObjectURL(file):null;drafts[active].needsPhoto=!!file;renderPhoto(drafts[active]);mark(drafts[active])};
 $('toolbar').onclick=e=>{const b=e.target.closest('[data-format]');if(b)insertMarkdown(b.dataset.format)};
 $('togglePreview').onclick=()=>{previewOn=!previewOn;formatFields(drafts[active])};

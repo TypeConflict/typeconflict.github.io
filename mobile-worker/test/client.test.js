@@ -5,10 +5,11 @@ import {markdown,escapeHTML} from '../public/markdown.js';
 import vm from 'node:vm';
 const source=(await readFile(new URL('../public/client.js',import.meta.url),'utf8')).replace(/^import[^\n]*\n/,'');
 async function boot(contentFails=false,remote=[]){
- const elements=new Map(),local=new Map(),calls=[];
- const el=id=>{if(!elements.has(id))elements.set(id,{hidden:false,disabled:false,value:'',textContent:'',innerHTML:'',classList:{toggle(){},add(){},remove(){}},events:{},addEventListener(event,cb){this.events[event]=cb}});return elements.get(id)};
- const context=vm.createContext({markdown,escapeHTML,document:{getElementById:el,querySelectorAll:()=>[]},window:{addEventListener(){},scrollTo(){}},navigator:{},URL,crypto,structuredClone,setTimeout,clearTimeout,confirm:()=>true,localStorage:{getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)},fetch:async(path,opt={})=>{
-  calls.push({path,body:opt.body?JSON.parse(opt.body):null});
+ const elements=new Map(),local=new Map(),calls=[];const id='12345678-1234-4234-8234-123456789abc';
+ const el=id=>{if(!elements.has(id))elements.set(id,{hidden:false,disabled:false,value:'',textContent:'',innerHTML:'',classList:{toggle(){},add(){},remove(){}},selectionStart:0,selectionEnd:0,events:{},focus(){},setRangeText(text,start,end){this.value=this.value.slice(0,start)+text+this.value.slice(end);this.selectionStart=this.selectionEnd=start+text.length},addEventListener(event,cb){this.events[event]=cb}});return elements.get(id)};
+ const context=vm.createContext({markdown,escapeHTML,document:{getElementById:el,querySelectorAll:()=>[],createElement:()=>({getContext:()=>({drawImage(){}}),toBlob:cb=>cb(new Blob(['test'],{type:'image/webp'}))})},createImageBitmap:async()=>({width:100,height:100,close(){}}),window:{addEventListener(){},scrollTo(){}},navigator:{},URL,crypto,structuredClone,setTimeout,clearTimeout,confirm:()=>true,localStorage:{getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)},fetch:async(path,opt={})=>{
+  calls.push({path,body:typeof opt.body==='string'?JSON.parse(opt.body):opt.body??null});
+  if(path==='/api/draft-images')return Response.json({id});
   if(path==='/api/me')return Response.json({login:'TypeConflict'});
   if(path==='/api/content')return contentFails?Response.json({error:'GitHub access denied'},{status:403}):Response.json({content:{notes:[{id:'note',text:'A note',date:'2026-11-24'}],blog:[],photos:[],projects:[]},sha:'current'});
   if(path==='/api/drafts'&&opt.method==='POST'){const b=JSON.parse(opt.body);return Response.json({draft:{...b.draft,revision:b.revision+1,updatedAt:Date.now()}})}
@@ -50,4 +51,19 @@ test('Markdown escapes script tags and rejects dangerous links',()=>{
 test('Markdown supports tables, fenced code and safe images',()=>{
  const html=markdown('| A | B |\n| --- | --- |\n| one | two |\n\n\x60\x60\x60\n<script>\n\x60\x60\x60\n\n![bird](assets/photos/bird.webp)','https://typeconflict.github.io/');
  assert.match(html,/<table>/);assert.match(html,/<pre><code>&lt;script&gt;/);assert.match(html,/src="https:\/\/typeconflict.github.io\/assets\/photos\/bird.webp"/);
+});
+
+test('inline picture insertion preserves text and stores private image reference with preview',async()=>{
+ const {el,calls,context}=await boot();
+ await el('newDraft').onclick();
+ el('kind').value='blog';el('kind').onchange();
+ el('body').value='Before after';el('body').selectionStart=el('body').selectionEnd=7;el('body').events.input();
+ await vm.runInContext("insertImages([{name:'bird.jpg',type:'image/jpeg',size:100}])",context);
+ assert.match(el('body').value,/^Before \n\n!\[bird\]\(draft-image:12345678-1234-4234-8234-123456789abc\)\n\nafter$/);
+ assert.match(el('preview').innerHTML,/src="\/api\/draft-images\/12345678-1234-4234-8234-123456789abc"/);
+ assert.equal(el('preview').hidden,false);
+ assert.ok(calls.some(c=>c.path==='/api/draft-images'));
+ assert.ok(!calls.some(c=>c.path==='/api/upload'||c.path==='/api/publish'));
+ await el('saveDraft').onclick();
+ assert.ok(calls.some(c=>c.path==='/api/drafts'&&c.body?.draft?.body.includes('draft-image:')));
 });
