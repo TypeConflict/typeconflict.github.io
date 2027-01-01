@@ -1,6 +1,13 @@
 {
   "blog": [],
-  "notes": [],
+  "notes": [
+    {
+      "id": "3bfe06fc-0a33-4213-99f6-c91cf8b31ef7",
+      "date": "2027-01-01T09:48:48.692Z",
+      "tags": [],
+      "text": "新年快樂！"
+    }
+  ],
   "photos": [
     {
       "id": "mwtkpm0m-eaatp",
