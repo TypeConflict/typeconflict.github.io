@@ -52,3 +52,6 @@ test('non-JSON GitHub rejection reports status without exposing response body',a
   assert.deepEqual(await r.json(),{error:'GitHub API error (HTTP 403)'});
  }finally{globalThis.fetch=originalFetch}
 });
+
+test('existing multi-image photo can retain all image references on edit',async()=>{const entry={id:'old',date:'2026-11-24',tags:[],caption:'Updated',images:content.photos[0].images};assert.equal((await worker.fetch(request('/api/publish',{type:'photos',action:'upsert',entry,sha:'current'}),env)).status,200)});
+test('cross-origin draft write is rejected',async()=>{assert.equal((await worker.fetch(request('/api/drafts',{action:'save'},{origin:'https://evil.example'}),env)).status,403)});

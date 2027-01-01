@@ -7,18 +7,18 @@ GitHub App 登入的手機／電腦發文後台，部署在 Cloudflare Workers�
 - Repo：`TypeConflict/typeconflict.github.io`，內容寫入 `main`
 - GitHub App：`blog-mobile-studio`
 
-## 目前狀態
+## Studio 2.0
 
-2026-11-24 已部署；真實 Safari 確認登入、辨識帳號及載入既有內容，GitHub 已有後台發布 Note 的紀錄。這次整理將已部署的修正同步回版本控制：User-Agent、PKCE、跨裝置 SHA 檢查、可在 GitHub 憑證失效時登出、表單 `reset` 名稱衝突修正，以及可見的內容載入錯誤。
+新增分類管理、全文搜尋、Projects、媒體引用瀏覽、Markdown 即時預覽以及私人草稿同步。草稿 API 使用既有 D1 binding，第一次呼叫會安全地建立 `drafts` 表，不必重建資料庫。`schema.sql` 也已更新。版本比對可避免不同裝置直接覆寫彼此草稿；發生衝突會保留本機副本。未發布照片的原始檔仍需在發布前重新選取。
 
-15 項本機自動測試通過，但仍使用模擬 GitHub／D1。手機安裝、照片／Blog 寫入、真實 token refresh 及長期多裝置使用仍需驗收。尚未提供自動儲存、草稿同步、離線發布或背景發布。
+使用 `node --test` 或 `npm test` 執行測試。正式部署後需實際驗證登入、D1 草稿跨裝置同步、Note/Blog/Photo/Project 發布及手機操作。
 
 ## 檔案與資料流
 
 - `public/index.html`、`style.css`、`client.js`：介面與發布流程。
 - `public/manifest.webmanifest`、`icon.svg`、`sw.js`：可安裝的 PWA 外殼；API 和登入請求不做離線快取。
 - `src/index.js`：GitHub OAuth、session、讀寫 GitHub 的 API。
-- `schema.sql`：D1 `sessions` 表及到期索引。
+- `schema.sql`、`src/drafts.js`：D1 session 與私人草稿資料表；草稿按登入帳號與 revision 隔離。
 - `test/`：Worker 與前端回歸測試。
 - `wrangler.toml`：共用範本；資料庫 ID 是待填的 placeholder，不能直接當作本機部署完成設定。
 - `wrangler.local.toml`：每台電腦私有部署設定，已忽略，不會提交。
@@ -97,7 +97,7 @@ npx wrangler@4.167.0 d1 execute corner-studio-sessions --remote --file=schema.sq
 - 同一 session 同時 refresh 尚未序列化，可能導致 refresh token 輪替衝突；此部分仍待強化。
 - 到期 session 不會被自動定時清理；登入時會拒絕使用到期紀錄。
 - 刪除貼文不會移除照片檔案或 Git 歷史；上傳失敗也可能留下孤立檔案。
-- 後台編輯歷史多圖貼文會只帶入第一張；新貼文規則是一張，不要用此表單重新儲存需保留多圖的舊資料。
+- Studio 2.0 編輯歷史多圖貼文時保留既有圖片；選新照片會替換為一張。舊 PAT 備用入口仍可能有舊版限制。
 - 這是 repo 寫入服務，需保護 Cloudflare 與 GitHub 帳戶。ALLOWED_LOGIN 並不能取代 GitHub App 的 repo 授權限制。
 
 ## 參考
