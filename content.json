@@ -21,17 +21,6 @@
   ],
   "projects": [
     {
-      "id": "conversational-simulation",
-      "title": "Conversational Simulation",
-      "summary": "Exploring language-model agents in an interactive simulated environment.",
-      "tags": [
-        "LLM",
-        "Godot"
-      ],
-      "body": "A space for architecture diagrams, demo videos, results, and related blog posts.",
-      "demo": true
-    },
-    {
       "id": "element-lab",
       "title": "Element Lab",
       "summary": "A playful semantic combination experiment with language models.",
