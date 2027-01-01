@@ -2,7 +2,7 @@
 
 ## 日常入口
 
-開啟 <https://corner-publish-studio.irene-qh-yan.workers.dev/>，使用 GitHub 帳號 TypeConflict 登入。手機與電腦共用同一個後台及公開資料。
+從私人書籤開啟 Studio，使用 GitHub 帳號 TypeConflict 登入。手機與電腦共用同一個後台及公開資料。
 
 - **總覽**：近期內容與各類型數量。
 - **Blog / Notes / Photos / Projects**：分類瀏覽、搜尋標題／內文／標籤，編輯或刪除。
